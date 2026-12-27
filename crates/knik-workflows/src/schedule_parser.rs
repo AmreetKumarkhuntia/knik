@@ -38,10 +38,7 @@ pub(crate) fn parse(
         let minute = now - TimeDelta::nanoseconds(now.nanosecond().into()) - TimeDelta::seconds(now.second().into());
         return Ok((zone.at(minute + TimeDelta::minutes(1)), Some(seconds)));
     }
-    if let Some(parts) = AT_TIME.captures(&text)
-        && let Some(time) = clock(&parts[2])
-    {
-        let weekday = parts.get(1).and_then(|day| day.as_str().parse::<Weekday>().ok());
+    if let Some((weekday, time)) = at_time(&text) {
         let today = zone.at(now).date_naive();
         let (first, step) = match weekday {
             Some(day) => (today + Days::new(days_until(day, today)), WEEK),
@@ -63,6 +60,12 @@ pub(crate) fn parse(
         return Err(format!("'{description}' is in the past"));
     }
     Ok((run, None))
+}
+
+/// The weekday, if any, and the time of `daily at 9am` and `every monday at 14:00`.
+fn at_time(text: &str) -> Option<(Option<Weekday>, NaiveTime)> {
+    let parts = AT_TIME.captures(text)?;
+    Some((parts.get(1).and_then(|day| day.as_str().parse().ok()), clock(&parts[2])?))
 }
 
 /// The seconds of `every 5 minutes`, `hourly` and the like.
@@ -175,8 +178,9 @@ fn after(text: &str, zone: Zone, now: DateTime<Utc>) -> Option<DateTime<FixedOff
 ///
 /// Occurrences are counted from `due_at`, so a late poll does not push later runs back, and those missed while no
 /// worker ran are skipped. Whole days are stepped in the schedule's timezone: `daily at 9am` stays at 9:00 local time
-/// when the clocks change.
+/// when the clocks change, and a time the change skipped (2:30) is back the day after.
 pub(crate) fn next_run(
+    description: &str,
     due_at: DateTime<Utc>,
     recurrence_seconds: i32,
     zone: Zone,
@@ -187,7 +191,10 @@ pub(crate) fn next_run(
     }
     let step = i64::from(recurrence_seconds);
     let whole_days = recurrence_seconds % DAY == 0;
-    let due_local = zone.at(due_at).naive_local();
+    let mut due_local = zone.at(due_at).naive_local();
+    if let Some((_, time)) = at_time(&description.trim().to_lowercase()) {
+        due_local = due_local.date().and_time(time);
+    }
     let occurrence = |count: i64| {
         let later = TimeDelta::seconds(count * step);
         if whole_days { zone.local(due_local + later).to_utc() } else { due_at + later }
@@ -311,18 +318,21 @@ mod tests {
 
     #[test]
     fn next_runs_count_from_the_due_time_and_skip_what_was_missed() {
-        let next = |due, seconds, now| next_run(utc(due), seconds, Zone::UTC, utc(now)).unwrap();
+        let next = |due, seconds, now| next_run("", utc(due), seconds, Zone::UTC, utc(now)).unwrap();
         assert_eq!(next("2026-05-01T10:00:00", 300, "2026-05-01T10:00:07"), utc("2026-05-01T10:05:00"));
         assert_eq!(next("2026-05-01T10:00:00", 300, "2026-05-01T13:02:00"), utc("2026-05-01T13:05:00"));
         assert_eq!(next("2026-05-01T10:00:00", 300, "2026-05-01T10:10:00"), utc("2026-05-01T10:15:00"));
         assert!(
-            next_run(utc("2026-05-01T10:00:00"), 0, Zone::UTC, Utc::now()).unwrap_err().contains("must be positive")
+            next_run("", utc("2026-05-01T10:00:00"), 0, Zone::UTC, Utc::now())
+                .unwrap_err()
+                .contains("must be positive")
         );
     }
 
     #[test]
     fn next_runs_keep_the_local_time_across_clock_changes() {
-        let next = |due, seconds, zone, now| next_run(utc(due), seconds, Zone::parse(zone).unwrap(), utc(now)).unwrap();
+        let next =
+            |due, seconds, zone, now| next_run("", utc(due), seconds, Zone::parse(zone).unwrap(), utc(now)).unwrap();
         let new_york = "America/New_York";
         let due = "2026-03-07T14:00:00";
         assert_eq!(next(due, 86_400, new_york, due), utc("2026-03-08T13:00:00"));
@@ -335,7 +345,11 @@ mod tests {
         assert_eq!(next("2026-05-01T03:30:00", 86_400, "GMT+5:30", "2026-05-01T03:30:00"), utc("2026-05-02T03:30:00"));
         // Months later, across both changes.
         let much_later = utc("2026-03-07T14:00:00") + TimeDelta::days(300);
-        let next = next_run(utc("2026-03-07T14:00:00"), 86_400, Zone::parse(new_york).unwrap(), much_later).unwrap();
+        let new_york = Zone::parse(new_york).unwrap();
+        let next = next_run("", utc("2026-03-07T14:00:00"), 86_400, new_york, much_later).unwrap();
         assert_eq!(next, much_later + TimeDelta::days(1));
+        // 02:30 did not exist on 8 March, so that run was at 03:30; the next is at 02:30 again.
+        let due = utc("2026-03-08T07:30:00");
+        assert_eq!(next_run("Daily at 2:30", due, 86_400, new_york, due).unwrap(), utc("2026-03-09T06:30:00"));
     }
 }

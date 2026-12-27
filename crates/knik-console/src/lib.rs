@@ -200,7 +200,10 @@ impl Console {
                 _ => {}
             }
         }
-        self.history.add(prompt, &reply);
+        // Gemini refuses a history with an empty reply in it.
+        if !reply.trim().is_empty() {
+            self.history.add(prompt, &reply);
+        }
         println!("\n");
         self.print_summary(&reply, chunks, usage);
 

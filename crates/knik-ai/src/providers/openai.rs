@@ -32,7 +32,8 @@ type Tools = Option<Arc<dyn ToolProvider>>;
 pub fn custom(settings: &ClientSettings, tools: Tools, env: impl Fn(&str) -> Option<String>) -> Agent<OpenAi> {
     let api = OpenAi {
         api_base: set(&settings.api_base).or_else(|| env("KNIK_CUSTOM_API_BASE")).unwrap_or_default(),
-        api_key: set(&settings.api_key).or_else(|| env("KNIK_CUSTOM_API_KEY")).unwrap_or_default(),
+        // Not from the environment: the settings clear the key when the API base changes, so it never goes to a new host.
+        api_key: set(&settings.api_key).unwrap_or_default(),
         dialect: Dialect::OpenAi,
     };
     let missing = api.api_base.is_empty().then_some(

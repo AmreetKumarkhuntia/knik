@@ -202,7 +202,8 @@ impl Scheduler {
             None | Some(0) => None,
             Some(seconds) => {
                 let zone = Zone::parse(&schedule.timezone).map_err(anyhow::Error::msg)?;
-                Some(schedule_parser::next_run(due_at, seconds, zone, now).map_err(anyhow::Error::msg)?)
+                let description = schedule.schedule_description.as_deref().unwrap_or_default();
+                Some(schedule_parser::next_run(description, due_at, seconds, zone, now).map_err(anyhow::Error::msg)?)
             }
         };
         if schedules::claim_due_run(schedule.id, due_at, next_run).await?.is_none() {

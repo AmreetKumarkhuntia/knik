@@ -12,6 +12,8 @@ use tracing::warn;
 use crate::args::Args;
 use crate::registry::{ToolGroup, no_implementation};
 
+/// The browser is held for the whole wait, which closing it at shutdown has to sit out.
+const MAX_CLICK_WAIT_MS: u64 = 60_000;
 /// Defined, so it is listed and counted, but not implemented, so no registry offers it to the AI.
 pub const NOT_OFFERED: &str = "browser_screenshot";
 
@@ -100,7 +102,7 @@ impl BrowserTools {
                 return Ok("Error: Provide either 'selector' or 'text' to identify what to click.".into());
             }
         };
-        let title = self.session().click(selector, text, args.amount("timeout")).await?;
+        let title = self.session().click(selector, text, args.amount("timeout").min(MAX_CLICK_WAIT_MS)).await?;
         Ok(format!("{clicked}\nNew page title: {title}"))
     }
 

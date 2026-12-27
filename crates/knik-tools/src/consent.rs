@@ -38,11 +38,18 @@ pub fn parse_reply(text: &str) -> Option<ConsentReply> {
 
 pub const DEFAULT_CHOICES: &str = "Reply yes (y) / yes all (ya) / no";
 
-const MAX_ARGUMENT_CHARS: usize = 60;
+const MAX_ARGUMENT_CHARS: usize = 300;
 
 /// `choices` is the part each app words its own way.
 pub fn format_prompt(request: &ConsentRequest, choices: &str) -> String {
-    let shown = |value| repr(value).chars().take(MAX_ARGUMENT_CHARS).collect::<String>();
+    let shown = |value| {
+        let text = repr(value);
+        match text.char_indices().nth(MAX_ARGUMENT_CHARS) {
+            // Said out loud, so nobody approves a command whose end they did not see.
+            Some((end, _)) => format!("{}… (+{} more characters)", &text[..end], text[end..].chars().count()),
+            None => text,
+        }
+    };
     let args: Vec<_> = request.args.iter().map(|(name, value)| format!("{name}={}", shown(value))).collect();
     format!("Allow {}({})? {choices}", request.tool_name, args.join(", "))
 }
@@ -117,8 +124,8 @@ mod tests {
             "Allow shell(command='ls', timeout=5, a=True, b=None, c={'d': [1.5, 'e']})? \
              Reply yes (y) / yes all (ya) / no"
         );
-        let long = format!("Allow shell(content='{})? {DEFAULT_CHOICES}", "é".repeat(59));
-        assert_eq!(prompt(json!({"content": "é".repeat(100)})), long);
+        let long = format!("Allow shell(content='{}… (+102 more characters))? {DEFAULT_CHOICES}", "é".repeat(299));
+        assert_eq!(prompt(json!({"content": "é".repeat(400)})), long);
     }
 
     #[test]

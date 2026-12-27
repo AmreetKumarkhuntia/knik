@@ -68,7 +68,8 @@ pub async fn close() {
     let pool = POOL.write().unwrap().take();
     if let Some(pool) = pool {
         tracing::info!("Closing Postgres connection pool...");
-        pool.close().await;
+        // Bounded: it waits for every query, and one stuck behind a lock must not keep the process alive.
+        let _ = tokio::time::timeout(Duration::from_secs(5), pool.close()).await;
     }
     // The throttle is for failed attempts; after a deliberate close the next query reopens at once.
     *LAST_ATTEMPT.lock().await = None;

@@ -47,14 +47,29 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-async fn run_services(listener: TcpListener, shutdown: CancellationToken) {
-    // An installed app has no `knik migrate` to run.
-    if let Err(e) = knik_core::db::migrations::run().await {
-        tracing::warn!("Database not migrated: {e}");
+/// Bring the schema up to date, since an installed app has no `knik migrate` to run. True when Postgres cannot be
+/// reached, which the services log.
+async fn migrate() -> bool {
+    let Err(e) = knik_core::db::migrations::run().await else { return false };
+    if !e.is_outage() {
+        tracing::error!("Database not migrated: {e}");
     }
-    let (api, worker) = tokio::join!(
+    e.is_outage()
+}
+
+async fn run_services(listener: TcpListener, shutdown: CancellationToken) {
+    let mut unreachable = migrate().await;
+    // Postgres may start after the app.
+    let migrations = shutdown.run_until_cancelled(async {
+        while unreachable {
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            unreachable = migrate().await;
+        }
+    });
+    let (api, worker, _) = tokio::join!(
         knik_backend::serve(listener, WINDOW_ORIGINS, shutdown.clone()),
-        knik_worker::run(shutdown.clone())
+        knik_worker::run(shutdown.clone()),
+        migrations
     );
     for (name, result) in [("backend", api), ("scheduler", worker)] {
         if let Err(e) = result {

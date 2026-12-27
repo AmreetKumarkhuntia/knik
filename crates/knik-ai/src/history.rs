@@ -65,7 +65,9 @@ fn rebuild(messages: &[ConversationMessage]) -> Vec<Message> {
             history.push(Message::Assistant { text, tool_calls: Vec::new() });
         }
     }
-    history
+    // The window can open in the middle of a turn, and Gemini refuses a history that starts with a tool call.
+    let start = history.iter().position(|message| matches!(message, Message::User(_))).unwrap_or(history.len());
+    history.split_off(start)
 }
 
 #[cfg(test)]
@@ -116,6 +118,15 @@ mod tests {
                 result("hist_tc_2_0", "ls", ""),
             ]
         );
+    }
+
+    #[test]
+    fn a_window_that_opens_mid_turn_starts_at_the_next_user_message() {
+        let history = rebuilt(json!([
+            {"role": "assistant", "content": "Done.", "metadata": {"tool_calls": [{"tool_name": "ls"}]}},
+            {"role": "user", "content": "next"},
+        ]));
+        assert_eq!(history, [Message::User("next".into())]);
     }
 
     #[test]
