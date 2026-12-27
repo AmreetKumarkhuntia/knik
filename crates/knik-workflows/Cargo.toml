@@ -6,13 +6,15 @@ license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-async-trait.workspace = true
+base64.workspace = true
 chrono.workspace = true
 futures.workspace = true
 knik-ai.workspace = true
 knik-core.workspace = true
 knik-services.workspace = true
 regex.workspace = true
+# charset: pages that are not UTF-8 are decoded as they declare.
+reqwest = { workspace = true, features = ["charset"] }
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
