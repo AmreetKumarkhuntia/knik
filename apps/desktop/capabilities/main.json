@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the page may ask of the shell: only opening links in the system browser",
+  "windows": ["main"],
+  "permissions": ["opener:allow-open-url", "opener:allow-default-urls"]
+}

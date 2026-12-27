@@ -9,8 +9,8 @@ on:
       - master
 
 jobs:
-  backend:
-    name: Backend - Lint, Format, Typecheck & Test
+  rust:
+    name: Rust - Format, Lint & Test
     runs-on: ubuntu-latest
 
     services:
@@ -33,80 +33,33 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup Python 3.12
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Setup uv
-        uses: astral-sh/setup-uv@v7
-
       - name: Install system dependencies
-        run: sudo apt-get install -y libportaudio2
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
 
-      - name: Create venv and install dependencies
-        run: |
-          uv venv .venv
-          source .venv/bin/activate
-          uv pip install -r requirements.txt -c .github/constraints-ci.txt --only-binary tokenizers
+      - name: Setup Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
 
-      - name: Ruff lint
-        run: |
-          source .venv/bin/activate
-          ruff check .
+      - name: Cache build
+        uses: Swatinem/rust-cache@v2
 
-      - name: Ruff format check
-        run: |
-          source .venv/bin/activate
-          ruff format --check .
+      - name: Format check
+        run: cargo fmt --all --check
 
-      - name: Pyright
-        run: |
-          source .venv/bin/activate
-          pyright
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
 
-      - name: Import contracts
-        run: |
-          source .venv/bin/activate
-          cd src && lint-imports --config ../pyproject.toml
-
-      - name: No sys.path hacks in src
-        run: |
-          ! grep -rn "sys.path.insert" src --include='*.py'
-
-      - name: Migrations apply and re-apply cleanly
+      - name: Tests
         env:
-          KNIK_DB_HOST: localhost
-          KNIK_DB_PORT: "5432"
-          KNIK_DB_USER: knik
-          KNIK_DB_NAME: knik_migrate
-        run: |
-          psql -h localhost -U knik -d knik_test -c "CREATE DATABASE knik_migrate"
-          scripts/migrate.sh
-          # Like an install that predates schema_migrations: every file runs again over the migrated schema.
-          psql -h localhost -U knik -d knik_migrate -c "DROP TABLE schema_migrations"
-          scripts/migrate.sh
-          scripts/migrate.sh | tee third-run.log
-          grep -q "Done: 0 applied" third-run.log
+          KNIK_TEST_DATABASE_URL: postgres://knik@localhost:5432/knik_test
+        run: cargo test --locked
 
-      - name: Run tests
-        env:
-          KNIK_TEST_DATABASE_URL: postgresql://knik@localhost:5432/knik_test
-        run: |
-          source .venv/bin/activate
-          pytest -v
-
-  frontend:
-    name: Frontend - Lint, Format, Typecheck & Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+  web:
+    name: Web - Lint, Format, Typecheck, Test & Build
+    runs-on: ubuntu-latest
 
     defaults:
       run:
-        working-directory: src/frontend
+        working-directory: apps/web
 
     steps:
       - name: Checkout
@@ -118,16 +71,58 @@ jobs:
           node-version: "24"
 
       - name: Install dependencies
-        run: npm install
-
-      - name: ESLint
-        run: npx eslint .
+        run: npm ci
 
       - name: Prettier format check
-        run: npx prettier --check "src/**/*.{ts,tsx,css,json}"
+        run: npm run format:check
 
-      - name: TypeScript type-check
-        run: npx tsc -b --noEmit
+      - name: Tests
+        run: npm test
 
-      - name: Build
-        run: npx vite build
+      - name: Lint, type-check and build
+        run: npm run build
+
+  desktop:
+    name: Desktop - Installers (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+
+      - name: Setup Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Cache build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts && npm --prefix apps/web ci
+
+      - name: Build installers
+        run: npm run build:desktop
+
+      - name: Keep installers
+        uses: actions/upload-artifact@v5
+        with:
+          name: knik-${{ runner.os }}
+          path: |
+            target/release/bundle/*/*.exe
+            target/release/bundle/*/*.dmg
+            target/release/bundle/*/*.deb
+            target/release/bundle/*/*.AppImage

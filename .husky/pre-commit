@@ -1,5 +1,4 @@
-# Backend checks via pre-commit hooks; activating the venv puts its tools on PATH
-. .venv/bin/activate && pre-commit run --hook-stage pre-commit
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
 
-# Frontend linting - run from frontend directory
-(cd src/frontend && npx lint-staged)
+(cd apps/web && npx lint-staged)

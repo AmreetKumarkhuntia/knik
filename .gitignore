@@ -1,20 +1,10 @@
-.venv
-__pycache__
-node_modules
-.vscode
-async_tts_output
 .env
-
-src/frontend/node_modules
-
-.python-version
-
-logs
-logs/*
-
-.archify/*
-
+.vscode
+node_modules/
+target/
 dist/
+logs/
+.archify/
 
 # Test screenshots, reports and coverage
 test-results/
@@ -23,8 +13,3 @@ blob-report/
 coverage/
 .playwright-mcp/
 /*.png
-.pytest_cache/
-.coverage
-htmlcov/
-
-target/

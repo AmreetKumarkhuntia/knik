@@ -1,0 +1,23 @@
+[package]
+name = "knik-desktop"
+description = "Knik desktop app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+anyhow.workspace = true
+knik-backend.workspace = true
+knik-core.workspace = true
+knik-worker.workspace = true
+tauri = "2.13"
+tauri-plugin-opener = "2"
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
