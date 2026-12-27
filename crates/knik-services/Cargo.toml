@@ -6,7 +6,6 @@ license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-base64.workspace = true
 chromiumoxide = "0.9"
 futures.workspace = true
 hound = "3.5"
@@ -14,12 +13,19 @@ knik-core.workspace = true
 misaki-rs = { version = "0.12", default-features = false, features = ["silver"] }
 ort = "2.0.0-rc.15"
 regex.workspace = true
-reqwest.workspace = true
-rodio = { version = "0.23", default-features = false, features = ["playback"] }
+reqwest = { workspace = true, features = ["blocking"] }
+rodio = { version = "0.23", default-features = false, features = ["playback", "tracing"] }
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects"] }
 
 [lints]
 workspace = true
