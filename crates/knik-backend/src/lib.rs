@@ -36,18 +36,23 @@ pub async fn run(shutdown: CancellationToken) -> Result<()> {
     let port = u16::try_from(port).with_context(|| format!("KNIK_WEB_PORT={port} is not a port number"))?;
     let listener =
         TcpListener::bind((host.as_str(), port)).await.with_context(|| format!("Cannot listen on {host}:{port}"))?;
-    serve(listener, shutdown).await
+    serve(listener, &[], shutdown).await
 }
 
 /// Serve the API on `listener` until `shutdown` is cancelled; the desktop app hands in a loopback one.
-pub async fn serve(listener: TcpListener, shutdown: CancellationToken) -> Result<()> {
+///
+/// `window_origins` may call the API whatever KNIK_WEB_CORS_ORIGINS says: the desktop app's own window.
+/// The caller closes the database pool afterwards: in the desktop app the scheduler shares it.
+pub async fn serve(listener: TcpListener, window_origins: &[&str], shutdown: CancellationToken) -> Result<()> {
     let address = listener.local_addr()?;
     tracing::info!("Starting the Knik web API...");
     if let Err(e) = db::initialize().await {
         // Queries reconnect on their own (at most every 30 s), so the API recovers once Postgres is up.
         tracing::warn!("PostgreSQL init failed (conversations will not persist): {e}");
     }
-    let state = AppState::load(WebConfig::from_env()).await;
+    let mut config = WebConfig::from_env();
+    config.cors_origins.extend(window_origins.iter().map(|origin| origin.to_string()));
+    let state = AppState::load(config).await;
     tracing::info!("Backend ready on http://{address}");
     let settings = state.settings.config();
     tracing::info!("AI Provider: {}", state::ai_model(&settings));
@@ -73,7 +78,6 @@ pub async fn serve(listener: TcpListener, shutdown: CancellationToken) -> Result
     tracing::info!("Shutting down the Knik web API...");
     drop(browser_cleaner);
     state.close().await;
-    db::close().await;
     served.context("The web server failed")
 }
 

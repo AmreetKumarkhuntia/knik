@@ -118,7 +118,7 @@ async fn cross_origin(api: &Api) {
         let request = request.header("access-control-request-method", "POST");
         request.header("access-control-request-headers", "content-type,x-api-key").send().await.unwrap()
     };
-    for origin in ["http://localhost:8020", "http://127.0.0.1:8020", "http://tauri.localhost", "tauri://localhost"] {
+    for origin in ["http://localhost:8020", "http://127.0.0.1:8020", "http://tauri.localhost"] {
         let preflight = ask(Method::OPTIONS, origin).await;
         assert_eq!(preflight.status(), 200);
         assert_eq!(preflight.headers()["access-control-allow-origin"], origin);

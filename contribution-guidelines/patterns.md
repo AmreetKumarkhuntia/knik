@@ -15,8 +15,8 @@ Tools live in `crates/knik-tools/src/`, one module per group.
 
 1. Add the definition (name, description, JSON Schema of the parameters) to the group. The model reads it, so say when to use the tool.
 2. Add the tool to the group's `execute`. Results are JSON objects; a failure is `{"error": "..."}`.
-3. A tool that changes something, or runs code on the user's machine, must be in the group's list of tools that need consent.
-4. A new group also goes into the catalog in `lib.rs`.
+3. A group whose tools change something, or run code on the user's machine, must return `true` from `needs_consent`.
+4. A new group implements `ToolGroup` (`registry.rs`) and goes into the catalog in `lib.rs`.
 
 Arguments are checked against the schema before the tool runs.
 

@@ -2,41 +2,23 @@
 
 A workflow is a directed acyclic graph (DAG) of nodes: function calls, AI prompts, conditional branches and
 merges. Workflows are stored in Postgres and run on demand (web API, console, AI tools) or from a schedule
-written in plain English ("every 5 minutes", "daily at 9am"). The code lives in `src/lib/workflows/`.
+written in plain English ("every 5 minutes", "daily at 9am"). The code lives in `crates/knik-workflows`.
 
 ## Where workflows are run and managed
 
 | Process                                          | What it does                                                                                                                             |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Worker (`npm run start:worker`, `--mode worker`) | Polls the schedules and runs the due ones. **Schedules fire only while a worker runs.**                                                  |
+| Desktop app                                      | Runs a worker and a web backend of its own while it is open                                                                              |
 | Web backend                                      | Runs a workflow on request (`POST /api/workflows/{id}/execute`); it does not poll schedules                                              |
 | Console                                          | `/workflow list`, `/workflow run <id> [inputs_json]`                                                                                     |
 | AI tools                                         | Create, list and remove workflows and schedules (`create_workflow`, `add_cron_schedule`, ...; see [Tools](mcp.md)); they do not run them |
 
-`--mode cron` and `npm run start:cron` are aliases of the worker. The worker, the backend and the console each
-build a `Scheduler(ai_client_factory=build_workflow_client)`, so AI nodes get tools the same way everywhere.
-
-## Layout
-
-| File                  | Holds                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `schema.py`           | The definition model (`WorkflowDefinition`, one spec per node type) and `normalize_definition()` |
-| `validation.py`       | `validate_workflow_definition()`, used when a definition is saved and before it runs             |
-| `nodes.py`            | The node classes and `build_node()`; `AIClientFactory`                                           |
-| `engine.py`           | `WorkflowEngine.execute_workflow()`: runs the DAG and records the execution                      |
-| `functions.py`        | `WORKFLOW_FUNCTIONS`, the functions a function node can call                                     |
-| `scheduler.py`        | `Scheduler`: `run(workflow_id, inputs)`, `start()`, `stop()`                                     |
-| `loop.py`             | `CronScheduler`, the schedule polling loop                                                       |
-| `schedule_parser.py`  | Natural-language schedule parsing and next-run arithmetic                                        |
-| `workflow_service.py` | Workflow create/update/get/list/delete; raises `NotFoundError` / `ValidationError` (`errors.py`) |
-| `schedule_service.py` | Schedule create/list/delete/toggle                                                               |
-
-The row models (`Workflow`, `Schedule`, `ExecutionRecord`, `NodeExecutionRecord`) live in
-`lib/services/db/models.py`, the queries in `lib/services/db/repositories/`.
+`--mode cron` is an alias of the worker.
 
 ## Workflow definitions
 
-`schema.py` owns the one definition shape that the web builder, the AI tools, the services and the engine share:
+The web builder, the AI tools, the services and the engine share one shape (`definition.rs`):
 
 ```json
 {
@@ -64,13 +46,13 @@ The row models (`Workflow`, `Schedule`, `ExecutionRecord`, `NodeExecutionRecord`
 - Keys a node type does not use (a `label`, the builder's editor-only fields) are kept and ignored when the
   workflow runs.
 - Older spellings are still read: `function` for `function_name`, and any other merge strategy, which means
-  `merge`. `normalize_definition()` rewrites them; the services store definitions in this canonical form, and
+  `merge`. They are rewritten: the services store definitions in this canonical form, and
   `GET /api/workflows/{id}` returns it (a definition stored in an older spelling is converted when read).
 - An empty `model` or `provider` on an AI node means the default, as an unset one does.
 
 A definition is rejected, when saved and again before it runs, unless: `nodes` is an object and `connections`
 a list; every node has a known `type`; every connection names existing nodes; the graph has no cycle; each
-node's fields match its type; and every function node without `code` names a function in `WORKFLOW_FUNCTIONS`.
+node's fields match its type; and every function node without `code` names a known function.
 
 ## Nodes
 
@@ -79,20 +61,21 @@ the outputs of its **direct** predecessors only. A scheduled run starts with emp
 
 ### FunctionExecutionNode
 
-Calls `WORKFLOW_FUNCTIONS[function_name]` with `params` as keyword arguments. A param whose whole value is a
+Calls the function named by `function_name` with `params` as its named arguments. A param whose whole value is a
 placeholder such as `"{input.text}"` or `"{fetch.output}"` is replaced by the value at that path (of any type);
 anything else, including a placeholder inside longer text, is passed as written, as is a path that does not
-exist. The node's output is `{"status": "success", ...}` plus the keys of a dict result, or
-`{"status": "success", "output": <result>}` for any other result. A dict result with an `error` key fails the
-node.
+exist. The node's output is `{"status": "success", ...}` plus the keys of an object result, or
+`{"status": "success", "output": <result>}` for any other result. An object result with an `error` key fails
+the node.
 
-With `code` (which wins over `function_name`), the node runs that Python (`exec`) with the resolved params and
-`inputs` as local variables, and its output is `{"status": "success", "output": <the code's output or result
-variable>}`.
+With `code` (which wins over `function_name`), the node runs that Python code with the resolved params and `inputs` as
+variables, and its output is `{"status": "success", "output": <the code's output or result variable>}`. It runs in the
+Python 3 found on the `PATH` (`python`, `python3` or, on Windows, `py -3`), so packages it imports must be installed
+there. Without Python the node fails and says so.
 
 ### AIExecutionNode
 
-Builds a client through the engine's AI client factory and sends one prompt. In the prompt, `{input.name}` and
+Sends one prompt to the model. In the prompt, `{input.name}` and
 `{node_id.key}` placeholders are replaced by text, and the non-empty outputs of the node's predecessors are
 appended as JSON inside a `<previous_execution>` block. With `use_tools` on, the client gets every built-in tool
 with **no consent gate**: tools such as `run_shell_command` and `write_file` run without asking anyone. The node
@@ -100,16 +83,21 @@ cleans up its tools when the call ends. Output: `{"status": "success", "output":
 
 ### ConditionalBranchNode
 
-Replaces `{input.name}` and `{node_id.key}` placeholders in `condition` with text, evaluates the result as a
-Python expression (`eval`) and outputs `{"result": true | false}`; an expression that raises counts as false. A connection leaving
+Replaces `{input.name}` and `{node_id.key}` placeholders in `condition` with text, evaluates the result as an
+expression and outputs `{"result": true | false}`; an expression that fails is logged and counts as false. A connection leaving
 it with `"condition": "true"` or `"false"` is followed only on that result; one without a condition is always
 followed. Nodes reachable only through a branch that was not taken are skipped, and a node with another live
 predecessor still runs.
 
+Expressions are written like Python and cover comparisons, `and` / `or` / `not`, `in`, arithmetic, indexing, literals,
+common string methods and the functions `len`, `str`, `int`, `float`, `bool`, `abs`, `min`, `max`, `sum`, `round` and a
+few more (`crates/knik-core/src/expression/functions.rs`). Comprehensions, slices, lambdas, f-strings, `x if c else y`
+and `%` formatting are not supported. The `calculate` tool uses the same evaluator.
+
 ### FlowMergeNode
 
 `concat` and `overwrite` flatten everything the node receives (the run's input and each predecessor's output)
-into one dict, a later key replacing an earlier one; since function results share the `output` key, only one of
+into one object, a later key replacing an earlier one; since function results share the `output` key, only one of
 them survives. `merge` keeps every input under its node id:
 `{"merged_inputs": {"input": {...}, "a": {...}, "b": {...}}}`.
 
@@ -118,8 +106,8 @@ them survives. `merge` keeps every input under its node id:
 No-ops with an empty output (`{}`), which an AI node leaves out of its prompt context. They run as steps, so an
 execution has a step for every node the builder drew.
 
-> `code` and `condition` run Python with the worker's or backend's permissions, as does `run_shell_command`.
-> Only let trusted users create workflows.
+> `code` runs with the permissions of the worker or backend, as does `run_shell_command`. Only let trusted users create
+> workflows.
 
 ## Workflow functions (24)
 
@@ -142,11 +130,9 @@ These are not the AI tools: `read_file`, for example, is a tool and not a workfl
 
 ## Running a workflow
 
-`WorkflowEngine.execute_workflow()`:
-
 1. Records an execution as `running` with the run's inputs.
-2. Validates the definition and builds every node (`build_node()`).
-3. Runs the DAG level by level: all nodes whose predecessors are done run at once (`asyncio.gather`). Each node
+2. Validates the definition and builds every node.
+3. Runs the DAG level by level: all nodes whose predecessors are done run at once. Each node
    is recorded in `node_executions` with its inputs, output, status and duration.
 4. If a node fails, the other nodes of its level finish and are recorded, then the run fails.
 5. Completes the execution as `success` with every node's output, or as `failed` with the error. A cancelled run
@@ -167,19 +153,19 @@ created; deleting a workflow through the API or the AI tool also deletes its sch
 | `every Monday at 2pm`, `every friday at 17:00`                      | 7 days             | the next Monday 14:00 (Friday 17:00)  |
 | `in 10 minutes`, `tomorrow at 3pm`, `at 5pm`                        | does not repeat    | that time (one-shot)                  |
 
-Descriptions such as `every day at 9am`, `every weekday at 9am`, `every monday` (no time) and `every 30 seconds`
-are rejected. The timezone is an IANA name (`America/New_York`) or a GMT/UTC offset (`GMT+5:30`, `UTC-5`),
+Anything else is rejected, for example `every day at 9am`, `every weekday at 9am`, `every monday` (no time),
+`every 30 seconds`, month names and dates such as `12/25/2026`. So is a one-shot time that has passed. The timezone is an IANA name (`America/New_York`) or a GMT/UTC offset (`GMT+5:30`, `UTC-5`),
 `UTC` by default.
 
 ### How the worker runs schedules
 
-Every `KNIK_SCHEDULER_CHECK_INTERVAL` seconds (60 by default) the worker's `CronScheduler`:
+Every `KNIK_SCHEDULER_CHECK_INTERVAL` seconds (60 by default) the worker:
 
 1. On its first poll that reaches the database, marks failed the executions still `running` that started more
    than `KNIK_SCHEDULER_STALE_EXECUTION_SECONDS` ago (3600 by default): runs a stopped worker abandoned. Newer ones
    are left alone, since the backend records its manual runs as `running` too.
-2. Loads the enabled schedules and, for each one whose `next_run_at` has passed, claims that occurrence with
-   `ScheduleDB.claim_due_run()`. The claim is one atomic update, so a due occurrence runs once however many
+2. Loads the enabled schedules and, for each one whose `next_run_at` has passed, claims that occurrence. The claim
+   is one atomic update, so a due occurrence runs once however many
    workers poll the same database.
 3. The claim moves a recurring schedule on to the first occurrence after now, counted from the time it was due
    (due time + k × interval), so a late poll does not push later runs back and occurrences missed while no
@@ -205,10 +191,9 @@ pool. Each wait is bounded to 10 seconds.
 | `KNIK_SCHEDULER_CHECK_INTERVAL`          | `60`    | Seconds between schedule polls                                                                               |
 | `KNIK_SCHEDULER_MAX_CONCURRENT`          | `10`    | Scheduled runs one worker executes at once                                                                   |
 | `KNIK_SCHEDULER_STALE_EXECUTION_SECONDS` | `3600`  | Age after which a `running` execution is failed at worker startup                                            |
-| `KNIK_SCHEDULER_WORKERS`                 | `4`     | Not used                                                                                                     |
 | `KNIK_DB_*`                              |         | The Postgres connection ([Environment Variables](../reference/environment-variables.md#database-postgresql)) |
 
-Apply the schema with `scripts/migrate.sh` before the first run.
+Run `npm run migrate` before the first run.
 
 ## Web API
 

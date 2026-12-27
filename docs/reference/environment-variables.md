@@ -1,14 +1,15 @@
 # Environment Variables
 
 Knik is configured through environment variables, each with a default. Copy `.env.example` to `.env` and
-customize your settings. The apps load `.env` from the repository root.
+customize your settings. The apps read `.env` from the current folder or a folder above it, then `~/.knik/.env`; a value
+already set in the environment wins.
 
 The variables marked **stored setting** below can also be changed at runtime: the web dashboard's Settings page
 saves them in Postgres (`GET`/`POST`/`DELETE /api/admin/settings`), where the backend, the bot and the worker read
 them at startup; the console reads `~/.knik/settings.json` instead, keyed by the `Config` field name rather than
 the variable, for example `{"ai_model": "glm-5", "temperature": 0.3}`. A stored value beats the env one; deleting it
-brings the env value back. The full list is `Config.schema()` in `src/lib/core/config.py`: every field declared
-with `user=True`, with its type, whether it may be `null`, its options and its `minimum`/`maximum`.
+brings the env value back. The full list is the `SETTINGS` table in `crates/knik-core/src/config.rs`: every line
+with a label, with its type, whether it may be `null`, its options and its `minimum`/`maximum`.
 
 ## AI Configuration
 
@@ -30,6 +31,8 @@ Set `KNIK_AI_PROVIDER=vertex` to use this provider.
 | ---------------------- | ------------- | ---------------------------------------------------- |
 | `GOOGLE_CLOUD_PROJECT` | None          | Google Cloud project ID (**required** for Vertex AI) |
 | `KNIK_AI_LOCATION`     | `us-central1` | Google Cloud region                                  |
+
+Sign in with `gcloud auth application-default login`, or point `GOOGLE_APPLICATION_CREDENTIALS` at a service account key.
 
 ### Gemini AI Studio
 
@@ -98,31 +101,14 @@ When using the `custom` provider, set `KNIK_AI_MODEL` to any model name supporte
 | Variable            | Default                | Description                                                                                                              |
 | ------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `KNIK_VOICE_OUTPUT` | `true`                 | Whether the console speaks its replies; from the env or `~/.knik/settings.json` (the dashboard cannot reach the console) |
-| `KNIK_VOICE`        | `af_heart`             | Stored setting. Voice the web backend speaks with. The console does not apply it                                         |
-| `KNIK_LANGUAGE`     | `a` (American English) | Not used: speech is always American English (`a`)                                                                        |
-| `KNIK_MODEL`        | `hexgrad/Kokoro-82M`   | Not used: the Kokoro model loaded is always `hexgrad/Kokoro-82M`                                                         |
+| `KNIK_VOICE`        | `af_heart`             | Stored setting. Voice Knik speaks with                                                                                  |
 
-### Available Voices
+Speech is American English, made by the Kokoro model. The model (about 330 MB) and each voice are downloaded to
+`~/.knik/models` on first use.
 
-- **Female**: `af_heart`, `af_bella`, `af_sarah`, `af_nicole`, `af_sky`
-- **Male**: `am_adam`, `am_michael`, `am_leo`, `am_ryan`
-
-### Language Codes
-
-Kokoro's language codes, kept for reference; `KNIK_LANGUAGE` does not select one yet.
-
-| Code | Language         |
-| ---- | ---------------- |
-| `a`  | American English |
-| `b`  | British English  |
-| `es` | Spanish          |
-| `fr` | French           |
-| `it` | Italian          |
-| `pt` | Portuguese       |
-| `de` | German           |
-| `ja` | Japanese         |
-| `zh` | Chinese          |
-| `ko` | Korean           |
+- **Female voices**: `af_heart`, `af_bella`, `af_sarah`, `af_nicole`, `af_sky`
+- **Male voices**: `am_adam`, `am_michael`. `am_leo` and `am_ryan` can be selected but do not speak: the model has no
+  such voices.
 
 ## History / Context
 
@@ -148,7 +134,6 @@ still shows the demo profile, and no app streams or sends telemetry based on the
 | -------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `KNIK_WEB_HOST`            | `0.0.0.0`                                     | Web backend host                                                                           |
 | `KNIK_WEB_PORT`            | `8010`                                        | Web backend port                                                                           |
-| `KNIK_WEB_RELOAD`          | `true`                                        | Enable auto-reload during development                                                      |
 | `KNIK_WEB_CORS_ORIGINS`    | `http://localhost:8020,http://127.0.0.1:8020` | Origins whose pages may call the API from a browser, comma-separated (see [CORS](#cors))   |
 | `KNIK_WEB_TOOL_CONSENT`    | `deny`                                        | `deny` or `allow` tools that need consent in web chats (see [Tool consent](#tool-consent)) |
 | `KNIK_WEB_REQUIRE_API_KEY` | `false`                                       | Require a stored API key in `X-API-Key` on every `/api` route (see [API keys](#api-keys))  |
@@ -157,7 +142,8 @@ still shows the demo profile, and no app streams or sends telemetry based on the
 
 `KNIK_WEB_CORS_ORIGINS` lists exact origins (`scheme://host[:port]`), e.g.
 `https://yourdomain.com,https://www.yourdomain.com`. Requests from these origins may carry credentials. An
-empty value lets no other origin in. `*` lets any origin in, and then never with credentials.
+empty value lets no other origin in. `*` lets any origin in, and then never with credentials. The desktop app's own
+window always reaches the backend inside the app.
 
 ### Tool consent
 
@@ -209,7 +195,6 @@ Scopes are stored with each key but not enforced: any stored key opens every `/a
 | Variable                                 | Default | Description                                                                                                                       |
 | ---------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `KNIK_SCHEDULER_CHECK_INTERVAL`          | `60`    | Seconds between schedule poll checks                                                                                              |
-| `KNIK_SCHEDULER_WORKERS`                 | `4`     | Not used; `KNIK_SCHEDULER_MAX_CONCURRENT` bounds scheduled runs                                                                   |
 | `KNIK_SCHEDULER_MAX_CONCURRENT`          | `10`    | Most scheduled workflow runs a worker executes at once; while all are busy it leaves due runs unclaimed                           |
 | `KNIK_SCHEDULER_STALE_EXECUTION_SECONDS` | `3600`  | At worker startup, executions still `running` that started longer ago than this are marked failed (newer ones may be manual runs) |
 
@@ -217,11 +202,14 @@ Scopes are stored with each key but not enforced: any stored key opens every `/a
 
 | Variable          | Default | Description                                            |
 | ----------------- | ------- | ------------------------------------------------------ |
-| `KNIK_LOG_LEVEL`  | `INFO`  | Minimum log level: `DEBUG`, `INFO`, `WARNING`, `ERROR` |
+| `KNIK_LOG_LEVEL`  | `INFO`  | Minimum log level: `DEBUG`, `INFO`, `WARNING`, `ERROR`. The console defaults to `WARNING` |
 | `KNIK_SHOW_LOGS`  | `true`  | Whether to show logs                                   |
 | `KNIK_USE_COLORS` | `true`  | Whether to use colored output                          |
 
-## Browser Automation (Playwright)
+## Browser Automation
+
+The browser tools drive the Chrome, Edge or Chromium installed on the machine. Set `CHROME` to its path if it is not
+found.
 
 | Variable                    | Default                   | Description                                                                   |
 | --------------------------- | ------------------------- | ----------------------------------------------------------------------------- |
@@ -239,7 +227,6 @@ Applies to conversations stored in Postgres (web backend and bot). All four are 
 | `KNIK_COMPACTION_THRESHOLD`       | `0.95`  | Fraction of the model's context window whose use triggers compaction                            |
 | `KNIK_COMPACTION_CIRCUIT_BREAKER` | `3`     | A conversation whose compaction failed this many times in a row is not compacted again          |
 | `KNIK_COMPACTION_PROMPT_BUFFER`   | `1024`  | Tokens of the context window kept free for the summary; the oldest messages are left out to fit |
-| `KNIK_MODEL_DISCOVERY_TIMEOUT`    | `5`     | Not used: model discovery requests always time out after 5 seconds                              |
 
 ## Messaging (Telegram)
 

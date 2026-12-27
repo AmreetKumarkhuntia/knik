@@ -10,6 +10,9 @@ use tauri::{RunEvent, WebviewWindowBuilder, async_runtime};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
+/// Where the window's page comes from: the first on Windows, the second elsewhere.
+const WINDOW_ORIGINS: &[&str] = &["http://tauri.localhost", "tauri://localhost"];
+
 fn main() -> Result<()> {
     knik_core::config::load_env_files();
     knik_core::logging::init();
@@ -49,11 +52,14 @@ async fn run_services(listener: TcpListener, shutdown: CancellationToken) {
     if let Err(e) = knik_core::db::migrations::run().await {
         tracing::warn!("Database not migrated: {e}");
     }
-    let (api, worker) =
-        tokio::join!(knik_backend::serve(listener, shutdown.clone()), knik_worker::run(shutdown.clone()));
+    let (api, worker) = tokio::join!(
+        knik_backend::serve(listener, WINDOW_ORIGINS, shutdown.clone()),
+        knik_worker::run(shutdown.clone())
+    );
     for (name, result) in [("backend", api), ("scheduler", worker)] {
         if let Err(e) = result {
             tracing::error!("The {name} stopped: {e:#}");
         }
     }
+    knik_core::db::close().await;
 }

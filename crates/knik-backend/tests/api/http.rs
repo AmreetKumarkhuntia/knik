@@ -20,13 +20,14 @@ impl Api {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let shutdown = CancellationToken::new();
-        let server = tokio::spawn(knik_backend::serve(listener, shutdown.clone()));
+        let server = tokio::spawn(knik_backend::serve(listener, &["http://tauri.localhost"], shutdown.clone()));
         Api { base, http: reqwest::Client::builder().no_proxy().build().unwrap(), shutdown, server }
     }
 
     pub async fn stop(self) {
         self.shutdown.cancel();
         tokio::time::timeout(Duration::from_secs(20), self.server).await.expect("shutdown hangs").unwrap().unwrap();
+        knik_core::db::close().await;
     }
 
     pub fn request(&self, method: Method, path: &str) -> reqwest::RequestBuilder {

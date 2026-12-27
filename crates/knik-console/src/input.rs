@@ -83,7 +83,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "needs the knik-tools consent wording, which is another branch"]
     async fn an_unclear_answer_or_the_end_of_the_input_denies() {
         let (sender, lines) = unbounded_channel();
         let gate = ConsoleConsentGate(Arc::new(Input { lines: Mutex::new(lines) }));

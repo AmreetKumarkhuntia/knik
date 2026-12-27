@@ -179,7 +179,6 @@ async fn replies_beyond_the_limit_wait_and_cancelling_frees_the_chats() {
 }
 
 #[tokio::test(start_paused = true)]
-#[ignore = "needs the knik-ai commands and the knik-tools consent wording, which are other branches"]
 async fn commands_and_consent_answers_are_taken_while_a_reply_streams() {
     let bot = bot(false, FakeTransport::default());
     bot.send("a", "1", "one").await;

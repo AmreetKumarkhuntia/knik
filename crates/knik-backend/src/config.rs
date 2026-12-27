@@ -2,9 +2,8 @@
 
 use knik_core::config::env_or;
 
-/// The React dev server and the desktop app's window (its origin differs between Windows and the other systems).
-const DEFAULT_CORS_ORIGINS: &[&str] =
-    &["http://localhost:8020", "http://127.0.0.1:8020", "http://tauri.localhost", "tauri://localhost"];
+/// The React dev server.
+const DEFAULT_CORS_ORIGINS: &[&str] = &["http://localhost:8020", "http://127.0.0.1:8020"];
 
 pub struct WebConfig {
     /// Origins whose pages may call the API from a browser; "*" lets any page in, but without credentials.

@@ -16,9 +16,9 @@ pub struct ChatRequest {
     pub prompt: String,
     /// Sent as context. When `None` and the chat is saved, the conversation's stored history is loaded instead.
     pub history: Option<Vec<Message>>,
-    /// 1024 when `None`. Only used by a client without tools: one with tools always runs on its own settings.
+    /// The client's setting when `None`. Only used by a client without tools: one with tools always runs on its own.
     pub max_tokens: Option<i64>,
-    /// 0.7 when `None`. Only used by a client without tools, like `max_tokens`.
+    /// Like `max_tokens`.
     pub temperature: Option<f64>,
     /// Keep the turn in a stored conversation. `None` answers without touching the database.
     pub save: Option<SaveTo>,

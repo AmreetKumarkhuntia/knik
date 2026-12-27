@@ -14,7 +14,7 @@ use super::{ModelInfo, Provider, ProviderReply, ToolRun, ToolTokens, Turn, known
 use crate::{ClientSettings, Message, StreamEvent, ToolProvider, Usage, tokens};
 
 /// How often the model is asked in one turn, so a model that keeps calling tools comes to an end.
-const MAX_ROUNDS: usize = 25;
+const MAX_ROUNDS: usize = 100;
 const PREVIEW_CHARS: usize = 200;
 /// Which tokenizer the estimates use, whatever the model.
 const ESTIMATE_MODEL: &str = "gpt-4";
@@ -291,7 +291,7 @@ mod tests {
     async fn a_model_that_never_stops_calling_tools_is_stopped() {
         let agent = agent(usize::MAX, true);
         let error = agent.run(turn(), &mut |_| {}).await.unwrap_err();
-        assert_eq!(error.to_string(), "Stopped after 25 rounds of tool calls without a final answer");
+        assert_eq!(error.to_string(), "Stopped after 100 rounds of tool calls without a final answer");
         assert_eq!(agent.api.asked.lock().unwrap().len(), MAX_ROUNDS);
     }
 

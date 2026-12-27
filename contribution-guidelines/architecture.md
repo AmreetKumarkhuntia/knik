@@ -46,14 +46,14 @@ knik, apps/desktop
 
 | App            | Entry point                                        | What it does                                                                                               |
 | -------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `knik-backend` | `run(shutdown)`, or `serve(listener, shutdown)`    | Serves the web API. `serve` takes a listener, so the desktop app can use a loopback port of its own         |
+| `knik-backend` | `run(shutdown)`, or `serve(listener, origins, shutdown)` | Serves the web API. `serve` takes a listener, so the desktop app can use a loopback port of its own         |
 | `knik-bot`     | `run(shutdown)`                                    | Answers Telegram messages, one client per user                                                             |
 | `knik-worker`  | `run(shutdown)`                                    | Runs scheduled workflows                                                                                   |
 | `knik-console` | `run()`                                            | Terminal chat                                                                                              |
 | `knik`         | `main`                                             | Loads `.env`, starts logging, turns Ctrl+C into the shutdown token and runs one of the above                |
 | `apps/desktop` | `main`                                             | Applies migrations, runs backend and worker in-process and opens the window                                |
 
-An app function stops when its `CancellationToken` is cancelled and cleans up before it returns. It installs no signal handlers of its own, because it may share the process with another app.
+An app function stops when its `CancellationToken` is cancelled and cleans up before it returns. It installs no signal handlers of its own, because it may share the process with another app, and it leaves the database pool open for the caller to close.
 
 To add an app: create `crates/knik-<app>` with a `run` function and add a mode to `crates/knik/src/main.rs`.
 

@@ -7,7 +7,6 @@ use knik_core::db;
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
-#[ignore = "needs knik-workflows and knik-tools, which are other branches"]
 async fn it_runs_on_the_stored_settings_until_cancelled_and_leaves_the_pool_open() {
     let Ok(url) = std::env::var("KNIK_TEST_DATABASE_URL") else {
         eprintln!("skipped: KNIK_TEST_DATABASE_URL is not set");
