@@ -51,7 +51,7 @@ npm run build           # target/release/knik
 npm run build:desktop   # installers in target/release/bundle/
 ```
 
-CI builds the desktop installers for Windows, macOS and Linux on every push and keeps them as artifacts.
+CI does not build or check the desktop app: run `npm run build:desktop` after changing it.
 
 ## Database
 

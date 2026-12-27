@@ -35,7 +35,7 @@ The installers go to `target/release/bundle/`:
 | macOS    | `dmg/*.dmg`, `macos/Knik.app`      |
 | Linux    | `deb/*.deb`, `appimage/*.AppImage` |
 
-You can only build for the platform you are on. CI builds all three and keeps the installers as artifacts of the run.
+You can only build for the platform you are on. CI does not build the desktop app.
 
 The installers are not signed. Windows SmartScreen and macOS Gatekeeper warn about that; see Tauri's [signing guides](https://v2.tauri.app/distribute/) before you publish them.
 
