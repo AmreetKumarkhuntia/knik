@@ -26,3 +26,5 @@ coverage/
 .pytest_cache/
 .coverage
 htmlcov/
+
+target/

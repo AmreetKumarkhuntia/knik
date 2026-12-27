@@ -1,0 +1,19 @@
+[package]
+name = "knik"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap = { version = "4", features = ["derive"] }
+knik-backend.workspace = true
+knik-bot.workspace = true
+knik-console.workspace = true
+knik-core.workspace = true
+knik-worker.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[lints]
+workspace = true
