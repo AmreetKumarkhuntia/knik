@@ -98,10 +98,10 @@ When using the `custom` provider, set `KNIK_AI_MODEL` to any model name supporte
 
 ## Text-to-Speech Configuration
 
-| Variable            | Default                | Description                                                                                                              |
-| ------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `KNIK_VOICE_OUTPUT` | `true`                 | Whether the console speaks its replies; from the env or `~/.knik/settings.json` (the dashboard cannot reach the console) |
-| `KNIK_VOICE`        | `af_heart`             | Stored setting. Voice Knik speaks with                                                                                  |
+| Variable            | Default    | Description                                                                                                              |
+| ------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `KNIK_VOICE_OUTPUT` | `true`     | Whether the console speaks its replies; from the env or `~/.knik/settings.json` (the dashboard cannot reach the console) |
+| `KNIK_VOICE`        | `af_heart` | Stored setting. Voice Knik speaks with                                                                                   |
 
 Speech is American English, made by the Kokoro model. The model (about 330 MB) and each voice are downloaded to
 `~/.knik/models` on first use.
@@ -200,11 +200,11 @@ Scopes are stored with each key but not enforced: any stored key opens every `/a
 
 ## Logging
 
-| Variable          | Default | Description                                            |
-| ----------------- | ------- | ------------------------------------------------------ |
+| Variable          | Default | Description                                                                               |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------- |
 | `KNIK_LOG_LEVEL`  | `INFO`  | Minimum log level: `DEBUG`, `INFO`, `WARNING`, `ERROR`. The console defaults to `WARNING` |
-| `KNIK_SHOW_LOGS`  | `true`  | Whether to show logs                                   |
-| `KNIK_USE_COLORS` | `true`  | Whether to use colored output                          |
+| `KNIK_SHOW_LOGS`  | `true`  | Whether to show logs                                                                      |
+| `KNIK_USE_COLORS` | `true`  | Whether to use colored output                                                             |
 
 ## Browser Automation
 

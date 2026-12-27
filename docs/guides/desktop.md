@@ -29,10 +29,10 @@ npm run build:desktop
 
 The installers go to `target/release/bundle/`:
 
-| Platform | Files              |
-| -------- | ------------------ |
-| Windows  | `nsis/*.exe`       |
-| macOS    | `dmg/*.dmg`, `macos/Knik.app` |
+| Platform | Files                              |
+| -------- | ---------------------------------- |
+| Windows  | `nsis/*.exe`                       |
+| macOS    | `dmg/*.dmg`, `macos/Knik.app`      |
 | Linux    | `deb/*.deb`, `appimage/*.AppImage` |
 
 You can only build for the platform you are on. CI builds all three and keeps the installers as artifacts of the run.
@@ -41,11 +41,11 @@ The installers are not signed. Windows SmartScreen and macOS Gatekeeper warn abo
 
 ## Files
 
-| File                               | What it holds                                                       |
-| ---------------------------------- | ------------------------------------------------------------------- |
-| `apps/desktop/src/main.rs`         | Startup and shutdown                                                |
-| `apps/desktop/tauri.conf.json`     | Window size, content security policy, bundle targets                |
-| `apps/desktop/capabilities/`       | What the page may ask of the shell: only to open links in a browser |
-| `apps/desktop/icons/`              | App icons, generated from `icon.svg`                                |
+| File                           | What it holds                                                       |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `apps/desktop/src/main.rs`     | Startup and shutdown                                                |
+| `apps/desktop/tauri.conf.json` | Window size, content security policy, bundle targets                |
+| `apps/desktop/capabilities/`   | What the page may ask of the shell: only to open links in a browser |
+| `apps/desktop/icons/`          | App icons, generated from `icon.svg`                                |
 
 To change the icon, edit `icon.svg` and run `npx tauri icon apps/desktop/icons/icon.svg -o target/icons`, then copy the files listed in `tauri.conf.json`.

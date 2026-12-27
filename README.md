@@ -25,12 +25,12 @@ Build a release with `npm run build` (one `knik` binary) or `npm run build:deskt
 
 ## Layout
 
-| Folder       | What it holds                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| `apps/`      | What users open: `desktop` (Tauri) and `web` (React)                                       |
-| `crates/`    | The Rust workspace: the `knik` launcher, one crate per app and one per library layer       |
-| `db/`        | SQL migrations                                                                             |
-| `docs/`      | [Documentation](docs/README.md)                                                            |
+| Folder    | What it holds                                                                        |
+| --------- | ------------------------------------------------------------------------------------ |
+| `apps/`   | What users open: `desktop` (Tauri) and `web` (React)                                 |
+| `crates/` | The Rust workspace: the `knik` launcher, one crate per app and one per library layer |
+| `db/`     | SQL migrations                                                                       |
+| `docs/`   | [Documentation](docs/README.md)                                                      |
 
 See [Architecture](contribution-guidelines/architecture.md) for the crates and their dependency rules.
 
@@ -44,11 +44,11 @@ See [Architecture](contribution-guidelines/architecture.md) for the crates and t
 
 ## Optional Extras
 
-| Install              | For                                                                      |
-| -------------------- | ------------------------------------------------------------------------ |
-| Chrome or Edge       | The browser tools                                                        |
-| Python 3             | Workflow `code` nodes, which hold Python code                            |
-| `espeak-ng`          | Better pronunciation of words Kokoro's dictionary does not know          |
+| Install        | For                                                             |
+| -------------- | --------------------------------------------------------------- |
+| Chrome or Edge | The browser tools                                               |
+| Python 3       | Workflow `code` nodes, which hold Python code                   |
+| `espeak-ng`    | Better pronunciation of words Kokoro's dictionary does not know |
 
 ## License
 

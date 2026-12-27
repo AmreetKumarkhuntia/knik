@@ -2,14 +2,14 @@
 
 ## What You Need
 
-| Install                                    | For                                                                                       |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| [Rust](https://rustup.rs) (stable)         | Everything but the frontend                                                               |
-| Node.js 24 or later                        | The frontend, the desktop app and the npm scripts                                         |
-| PostgreSQL 16 or later (optional)          | Conversations, saved settings, API keys, workflows and schedules. The apps start without it |
-| Chrome, Edge or Chromium (optional)        | The browser tools                                                                         |
-| Python 3 (optional)                        | Workflow `code` nodes, which hold Python code                                             |
-| `espeak-ng` (optional)                     | Better pronunciation of words the speech dictionary does not know                         |
+| Install                             | For                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| [Rust](https://rustup.rs) (stable)  | Everything but the frontend                                                                 |
+| Node.js 24 or later                 | The frontend, the desktop app and the npm scripts                                           |
+| PostgreSQL 16 or later (optional)   | Conversations, saved settings, API keys, workflows and schedules. The apps start without it |
+| Chrome, Edge or Chromium (optional) | The browser tools                                                                           |
+| Python 3 (optional)                 | Workflow `code` nodes, which hold Python code                                               |
+| `espeak-ng` (optional)              | Better pronunciation of words the speech dictionary does not know                           |
 
 On Linux, building also needs the ALSA headers (`sudo apt-get install libasound2-dev`). The desktop app needs the [Tauri system packages](https://v2.tauri.app/start/prerequisites/) on Linux and macOS, and the WebView2 runtime on Windows (part of Windows 11).
 

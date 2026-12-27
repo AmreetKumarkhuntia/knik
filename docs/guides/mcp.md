@@ -45,12 +45,12 @@ let client = AiClient::new(ClientSettings::from_config(&config), Some(tools)).aw
 - `cleanup()` on a registry releases what its groups hold and drops its "yes all" approvals; `knik_tools::cleanup_all()`
   does that for every live registry when an app stops.
 
-| App               | Registry                                                    | Who answers a consent request                    |
-| ----------------- | ----------------------------------------------------------- | ------------------------------------------------ |
-| Console           | one                                                         | the user, at the prompt                          |
-| Telegram bot      | one per user, so tool state never crosses users             | the user, in the chat                            |
-| Web backend       | one per conversation, without the disabled groups           | `KNIK_WEB_TOOL_CONSENT`                          |
-| Workflow AI nodes | a fresh one per node run, when the node's `use_tools` is on | nobody: tools run without asking                 |
+| App               | Registry                                                    | Who answers a consent request    |
+| ----------------- | ----------------------------------------------------------- | -------------------------------- |
+| Console           | one                                                         | the user, at the prompt          |
+| Telegram bot      | one per user, so tool state never crosses users             | the user, in the chat            |
+| Web backend       | one per conversation, without the disabled groups           | `KNIK_WEB_TOOL_CONSENT`          |
+| Workflow AI nodes | a fresh one per node run, when the node's `use_tools` is on | nobody: tools run without asking |
 
 ### How a call runs
 

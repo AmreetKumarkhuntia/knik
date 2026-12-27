@@ -98,7 +98,7 @@ Canonical Button, Table/TableParts, form controls, Modal and Popover retain thei
 | `/schedules`            | Schedule management                                      |
 | `/settings`             | Backend settings, appearance, tools and API keys         |
 
-From `src/frontend`:
+From `apps/web`:
 
 ```bash
 npm run dev

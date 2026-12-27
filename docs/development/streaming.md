@@ -4,73 +4,62 @@ How a reply streams from the model to the web backend's SSE endpoint, the Telegr
 
 ## Stream events
 
-A streamed chat yields typed events, one small frozen dataclass per kind, defined in
-`src/lib/services/ai_client/stream_events.py`. Consumers `match` on the type.
+A streamed chat yields `StreamEvent`s, defined in `crates/knik-ai/src/events.rs`.
 
-| Event               | Fields                                                                           | Meaning                                                                                                    |
-| ------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `ConversationReady` | `conversation_id`                                                                | The conversation the reply belongs to (created if needed). First; never sent without a database            |
-| `TextDelta`         | `text`                                                                           | The next piece of the reply                                                                                |
-| `ToolCallStarted`   | `tool_name`, `tool_call_id`, `tool_args`                                         | The model called a tool                                                                                    |
-| `ToolCallFinished`  | `tool_name`, `tool_call_id` (or `None`), `result_preview` (first 200 characters) | The tool returned                                                                                          |
-| `StreamError`       | `message` (`"Chat streaming error: ..."`)                                        | The provider failed mid-stream. Its message is reply text: apps show it and it is saved like a `TextDelta` |
-| `StreamDone`        | `conversation_id`, `usage` (or `None`), `full_response`                          | Last, after the reply is saved                                                                             |
+| Event               | Fields                                                               | Meaning                                                                                                    |
+| ------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ConversationReady` | `conversation_id`                                                    | The conversation the reply belongs to (created if needed). First; never sent without a database            |
+| `TextDelta`         | the text                                                             | The next piece of the reply                                                                                |
+| `ToolCallStarted`   | `tool_name`, `tool_call_id`, `tool_args`                             | The model called a tool                                                                                    |
+| `ToolCallFinished`  | `tool_name`, `tool_call_id`, `result_preview` (first 200 characters) | The tool returned                                                                                          |
+| `Error`             | the message (`"Chat streaming error: ..."`)                          | The provider failed mid-stream. Its message is reply text: apps show it and it is saved like a `TextDelta` |
+| `Done`              | `conversation_id`, `usage` (or `None`), `full_response`              | Last, after the reply is saved                                                                             |
 
-`ProviderEvent` is `TextDelta | ToolCallStarted | ToolCallFinished`; `StreamEvent` adds the other three.
+`AiClient::stream(request)` returns them. With `save` set in the request it also keeps the conversation around the reply:
+it loads the history, saves the user message, passes on the provider's events, saves the reply and ends with `Done`. The
+chat runs on a task of its own, so a consumer that goes away does not lose the reply. `AiClient::chat(request)` returns
+the whole reply at once.
 
-`AIClient` streams at three levels:
-
-- `stream_events(prompt, history=...)`: provider only. Yields the provider's events; a provider failure is
-  logged and ends the stream with a `StreamError`. Token usage is in `client.last_usage` afterwards.
-- `chat_stream(prompt, history=...)`: the text of `stream_events()` as plain strings (`TextDelta` and
-  `StreamError` text), without the tool calls. The console uses it.
-- `achat_stream(prompt, conversation_id=...)`: async, with the conversation around the reply. It yields
-  `ConversationReady` (when the database is reachable), saves the user message and loads the history, yields the
-  provider's events while the provider runs on a worker thread, saves the reply and yields `StreamDone`. An
-  error outside the provider stream (a non-database failure while saving, say) is raised, not yielded. The web
-  backend and the bot use it.
-
-```python
-async for event in client.achat_stream(prompt, conversation_id=conversation_id):
-    match event:
-        case TextDelta(text=text) | StreamError(message=text):
-            show(text)
-        case ToolCallStarted(tool_name=name):
-            show_tool(name)
-        case StreamDone(usage=usage):
-            record(usage)
+```rust
+let mut events = client.stream(request);
+while let Some(event) = events.next().await {
+    match event? {
+        StreamEvent::TextDelta(text) | StreamEvent::Error(text) => show(&text),
+        StreamEvent::ToolCallStarted { tool_name, .. } => show_tool(&tool_name),
+        StreamEvent::Done { usage, .. } => record(usage),
+        _ => {}
+    }
+}
 ```
 
 ## Web backend: Server-Sent Events
 
-**Endpoint:** `POST /api/chat/stream/` (`src/backend/routes/chat_stream.py`), body
-`{"message": "...", "conversation_id": "optional"}`, response `text/event-stream` with `Cache-Control: no-cache`,
-`Connection: keep-alive` and `X-Accel-Buffering: no`. Each event is `event: <name>` and `data: <JSON>`.
+**Endpoint:** `POST /api/chat/stream/` (`crates/knik-backend/src/routes/chat_stream.rs`), body
+`{"message": "...", "conversation_id": "optional"}`, response `text/event-stream` with `Cache-Control: no-cache` and
+`X-Accel-Buffering: no`. Each event is `event: <name>` and `data: <JSON>`.
 
-| SSE event         | `data`                                                                  | Sent                                                                      |
-| ----------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `conversation_id` | `{"conversation_id": "<uuid>"}`                                         | First, for `ConversationReady`                                            |
-| `text`            | `{"text": "<chunk>"}`                                                   | For each `TextDelta`, and for a `StreamError` (its message as text)       |
-| `tool_start`      | `{"tool_name": "...", "tool_args": {...}}`                              | For each `ToolCallStarted`                                                |
-| `tool_end`        | `{"tool_name": "...", "tool_result_preview": "..."}`                    | For each `ToolCallFinished`                                               |
-| `audio`           | `{"audio": "<base64 WAV>", "sample_rate": 24000}`                       | Whenever a sentence's speech is ready, between text events and at the end |
-| `usage`           | `{"usage": {"input_tokens": N, "output_tokens": N, "total_tokens": N}}` | After the reply, when the provider reported usage                         |
-| `compaction`      | `{"summary_message_id": "<id>"}`                                        | After the reply, when this turn compacted the conversation                |
-| `done`            | `{"audio_count": N}`                                                    | Last, once all audio is sent                                              |
-| `error`           | `{"error": "<message>"}`                                                | Instead of the rest, when an exception escapes the stream                 |
+| SSE event         | `data`                                                                  | Sent                                                           |
+| ----------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `conversation_id` | `{"conversation_id": "<uuid>"}`                                         | First, for `ConversationReady`                                 |
+| `text`            | `{"text": "<chunk>"}`                                                   | For each `TextDelta`, and for an `Error` (its message as text) |
+| `tool_start`      | `{"tool_name": "...", "tool_args": {...}}`                              | For each `ToolCallStarted`                                     |
+| `tool_end`        | `{"tool_name": "...", "tool_result_preview": "..."}`                    | For each `ToolCallFinished`                                    |
+| `audio`           | `{"audio": "<base64 WAV>", "sample_rate": 24000}`                       | As soon as a sentence's speech is ready                        |
+| `usage`           | `{"usage": {"input_tokens": N, "output_tokens": N, "total_tokens": N}}` | After the reply, when the provider reported usage              |
+| `compaction`      | `{"summary_message_id": "<id>"}`                                        | After the reply, when this turn compacted the conversation     |
+| `done`            | `{"audio_count": N}`                                                    | Last, once all audio is sent                                   |
+| `error`           | `{"error": "<message>"}`                                                | Instead of the rest, when the chat itself breaks               |
 
 A tool that needs consent is refused in web chats unless `KNIK_WEB_TOOL_CONSENT=allow`; the model then gets
 `Permission denied for <tool>` as the tool's result (see [Tools](../guides/mcp.md#consent)).
 
 ### Speech
 
-The text never waits for speech. As text arrives the route cuts a sentence off after a sentence ending (`.`,
-`!`, `?` or a newline) and queues each sentence that has something to say (`is_speakable()`) for a background
-TTS task. The queue holds at most 10 sentences, which slows the stream down only if the model is far ahead of the
-speech. The task generates
-WAV audio with the backend's Kokoro voice; a sentence that fails is logged and skipped. Ready audio is sent
-between text events. After the reply, the remaining text is queued, the route waits up to 30 seconds for the TTS
-task and sends the rest of the audio before `usage`, `compaction` and `done`.
+The text does not wait for speech. As text arrives, each complete sentence (one that ends in `.`, `!` or `?` followed by
+whitespace, or in a newline) is queued for a background speech task if it has something to say. The queue holds 10
+sentences. If it stays full for 30 seconds, the rest of that reply is not spoken. A sentence that fails is logged and
+skipped. After the reply, the route waits up to 30 seconds at a time for the remaining audio and sends it before `usage`,
+`compaction` and `done`. The voice model is loaded, and on a new machine downloaded, by the first reply that is spoken.
 
 ### Example
 
@@ -112,7 +101,7 @@ data: {"audio_count": 2}
 
 ### Without streaming
 
-`POST /api/chat/` (`routes/chat.py`) takes the same body and answers once, with the whole reply spoken as one
+`POST /api/chat/` takes the same body and answers once, with the whole reply spoken as one
 WAV:
 
 ```json
@@ -125,47 +114,34 @@ WAV:
 }
 ```
 
-`usage` is left out when the provider reports none.
+`usage` is left out when the provider reports none, and `audio` is `null` when speech fails.
 
 ### Frontend
 
-The React frontend (`src/frontend`) currently runs on an in-memory demo session and does not call these
+The React frontend (`apps/web`) currently runs on an in-memory demo session and does not call these
 endpoints.
 
 ## Telegram bot
 
-`StreamingResponseManager.deliver()` (`src/bot/streaming.py`) consumes `achat_stream()` and writes the reply to
-the chat through the `MessagingTransport` (`TelegramClient` in production):
+The bot (`crates/knik-bot/src/delivery.rs`) writes the reply to the chat as it streams:
 
-- Text goes to the chat one segment at a time: the text between two tool calls is one segment, streamed with
-  `transport.send_stream()`. A segment starts at its first visible text, so whitespace alone (which models often
+- Text goes to the chat one segment at a time: the text between two tool calls is one segment, streamed on its own.
+  A segment starts at its first visible text, so whitespace alone (which models often
   send before a tool call) sends nothing.
 - A tool call closes the current segment and sends a notice, `🔧 Calling <tool>(<args>)...`, then
   `✓ <tool> completed` (or `✓ <tool> completed (no output)`) when it returns.
-- `TelegramClient.send_stream()` shows the segment as a live draft (`sendMessageDraft`, private chats only,
+- A segment shows as a live draft (`sendMessageDraft`, private chats only,
   updated at most every 0.5 seconds) while it streams, then sends it as permanent messages, split at Telegram's
   4096-character limit.
 
-It returns a `DeliveryResult`:
-
-| Field                      | Meaning                                                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `response_text`            | The full reply                                                                                        |
-| `conversation_id`, `usage` | From the stream                                                                                       |
-| `message_ids`              | The messages sent                                                                                     |
-| `error`                    | Set when the reply could not be produced; nothing after the failure was sent                          |
-| `send_errors`              | Reply segments the transport reported as failed: the reply was produced but not all its text was seen |
-| `delivered`                | `True` when there is neither an `error` nor a `send_error`                                            |
-
-A tool notice that fails to send is only logged: its tools have already run, and the bot's error reply would have
-the user run them again.
+A tool notice that fails to send is only logged: its tools have already run, and the bot's error reply would have the user
+run them again.
 
 ## Console
 
-The console calls `chat_stream()` with its in-memory history and prints the text as it arrives. With voice output
-on (`KNIK_VOICE_OUTPUT`), it hands the text to `TTSAsyncProcessor`, which converts text to audio on one thread and
-plays it on another; call `start_async_processing()` before `play_async()`, and wait for
-`is_processing_complete()` before exiting.
+The console streams with its in-memory history and prints the text as it arrives. With voice output on
+(`KNIK_VOICE_OUTPUT`) it hands the text to `Speaker` (`crates/knik-services/src/tts/speaker.rs`), which makes the audio on
+one thread and plays it on another.
 
 ## Related documentation
 

@@ -13,13 +13,13 @@ This document tracks what has been built and what's planned for Knik -- a JARVIS
 #### Core TTS System
 
 - Text-to-speech with Kokoro-82M (82M parameters), American English
-- 9 voices: 5 female (`af_heart`, `af_bella`, `af_sarah`, `af_nicole`, `af_sky`), 4 male (`am_adam`, `am_michael`, `am_leo`, `am_ryan`)
-- Async audio processing with dual-thread architecture (`TTSAsyncProcessor`) in the console
+- 7 voices: 5 female (`af_heart`, `af_bella`, `af_sarah`, `af_nicole`, `af_sky`), 2 male (`am_adam`, `am_michael`)
+- Background speech in the console: one thread makes the audio, another plays it
 - Per-sentence speech streamed over SSE by the web backend
 
 #### AI Integration
 
-- `AIClient`, built only by `build_client(ClientSettings, tool_registry=...)`, with 7 providers via the registry pattern:
+- `AiClient` with 7 providers:
   - `vertex` -- Google Vertex AI (default)
   - `gemini` -- Google AI Studio
   - `zhipuai` -- ZhipuAI (GLM models)
@@ -27,14 +27,14 @@ This document tracks what has been built and what's planned for Knik -- a JARVIS
   - `zai_coding` -- Z.AI Coding Plan
   - `custom` -- Any OpenAI-compatible API (Ollama, LM Studio, Groq, etc.)
   - `mock` -- Testing/fallback
-- Typed streaming events (`TextDelta`, `ToolCallStarted`, `ToolCallFinished`, ...) and `chat()` / `chat_stream()` / `achat_stream()`
+- Typed streaming events (`TextDelta`, `ToolCallStarted`, `ToolCallFinished`, ...)
 - Provider and model switching at runtime (`/provider`, `/model`)
-- Tool calling through LangChain agents
+- Tool calling
 - Auto-fallback to the mock provider when a provider is unknown or unconfigured
 
 #### Tools (30, 7 Groups)
 
-An in-process LangChain tool registry (`src/lib/tools`), not Model Context Protocol. See [Tools](../guides/mcp.md).
+An in-process tool registry (`crates/knik-tools`), not Model Context Protocol. See [Tools](../guides/mcp.md).
 
 | Group    | Count | Tools                                                                                                                                   |
 | -------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,14 +52,14 @@ An in-process LangChain tool registry (`src/lib/tools`), not Model Context Proto
 console commands (`/exit`, `/quit`, `/clear`, `/history`, `/voice`, `/toggle-voice`, `/tools`, `/agent`, `/debug`,
 `/workflow`); in-memory history with a configurable context size.
 
-**Web backend (FastAPI, port 8010):** 7 route files with 36 endpoints under `/api`, SSE streaming of text, tool
+**Web backend (port 8010):** 34 endpoints under `/api`, SSE streaming of text, tool
 calls and audio, an optional API key check, CORS limited to configured origins, and admin switches for tool
 groups.
 
 **Web frontend (React, port 8020):** chat, workflows, workflow builder, executions, schedules and settings
 pages, currently running on an in-memory demo session.
 
-**Electron:** wraps the frontend; macOS (dmg + zip), Windows (NSIS + portable), Linux (AppImage + deb) targets.
+**Desktop (Tauri):** the frontend, backend and scheduler in one app; dmg, NSIS, AppImage and deb installers.
 
 **Telegram bot:** long-running daemon (`--mode bot`), one AI client and tool registry per user, a busy reply for
 a chat whose previous reply is still running, at most `KNIK_BOT_CONCURRENT_LIMIT` replies at once, and live
@@ -75,8 +75,8 @@ draft streaming in private chats.
 
 #### Tool Consent
 
-- Tool groups declare `consent_required_for`; `ToolRegistry.execute_tool()` asks the app's consent gate
-- The bot asks in the chat and waits for the user's reply; the console asks with `input()`
+- Tool groups that need consent ask the app's consent gate before a tool runs
+- The bot asks in the chat and waits for the user's reply; the console asks at the prompt
 - Web chats cannot ask yet: `KNIK_WEB_TOOL_CONSENT` (`deny` by default) answers
 
 #### Workflow & Scheduler Engine
@@ -88,9 +88,7 @@ draft streaming in private chats.
 
 #### Architecture
 
-- `src/` holds the apps (`backend`, `bot`, `worker`, `console`), the layered `lib/` and the `imports.py` hub;
-  import-linter enforces the rules (see `contribution-guidelines/architecture.md`)
-- Registry pattern for providers, tools and commands
+- A Rust workspace with one crate per layer or app (see `contribution-guidelines/architecture.md`)
 - 9 path aliases for frontend imports
 
 ---

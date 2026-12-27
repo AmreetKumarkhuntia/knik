@@ -1,4 +1,4 @@
--- Optional, manual setup step: not a migration, and scripts/migrate.sh never runs it.
+-- Optional, manual setup step: not a migration, and `knik migrate` never runs it.
 --
 -- Grants an application role access to the knik database when the app connects as a role other than
 -- the one that owns the tables. Replace "user" (and the database name "knik") with your own, then run

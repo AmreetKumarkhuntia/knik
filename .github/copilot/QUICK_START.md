@@ -3,10 +3,10 @@
 ## What Knik Is
 
 - AI assistant with voice (TTS) and chat capabilities
-- Processes: web backend (FastAPI), web frontend (React), Telegram bot, workflow worker, terminal console; Electron wraps the frontend
+- Rust workspace: web backend, Telegram bot, workflow worker and terminal console in one `knik` program; React frontend; Tauri desktop app
 - 7 AI providers: `vertex`, `gemini`, `zhipuai`, `zai`, `zai_coding`, `custom` (any OpenAI-compatible API), `mock`
-- 30 AI-callable tools across 7 groups (an in-process LangChain tool registry, not Model Context Protocol)
-- 9 TTS voices (5 female, 4 male) via Kokoro
+- 30 AI-callable tools across 7 groups (an in-process tool registry, not Model Context Protocol)
+- 7 TTS voices (5 female, 2 male) via Kokoro
 - Workflow engine with scheduled execution (cron)
 - Conversation history for context-aware responses
 
@@ -14,50 +14,20 @@
 
 ## Project Structure
 
-```
-src/
-├── main.py                  # Launcher: --mode backend|bot|worker|console (cron = worker alias)
-├── imports.py               # Lazy import hub, used by the apps only
-├── backend/                 # FastAPI app (port 8010)
-│   ├── main.py  config.py  state.py  deps.py  consent.py  settings_service.py
-│   ├── models/              # Pydantic request/response models per domain
-│   └── routes/              # admin, analytics, chat, chat_stream, conversations, cron, workflow
-├── bot/                     # Telegram bot daemon
-├── worker/                  # Workflow scheduler process
-├── console/                 # Terminal chat app (commands/, tools/)
-├── lib/                     # Shared library; never imports an app or imports.py
-│   ├── core/                # Config
-│   ├── utils/               # printer, async, graph, timezone, text, time and encoding helpers
-│   ├── commands/            # CommandService shared by bot and console
-│   ├── tools/               # *_tool.py groups, catalog.py (ALL_TOOL_CLASSES), index.py (register_all_tools)
-│   ├── workflows/           # schema.py (definitions), engine, nodes, validation, schedule parser, loop.py
-│   └── services/            # Integrations: db, ai_client, tts, telegram, browser, shell
-└── frontend/               # React + Vite + Tailwind (port 8020)
-```
+See `contribution-guidelines/architecture.md`.
 
 ---
 
 ## Running
 
+See `contribution-guidelines/development.md`. The short form:
+
 ```bash
-# Web app (two terminals)
-npm run start:web:backend     # FastAPI on :8010
+npm run start:desktop         # everything in one window
+npm run start:web:backend     # web API on :8010
 npm run start:web:frontend    # Vite on :8020
-
-# Other processes
-npm run start:bot             # Telegram bot
-npm run start:worker          # Workflow scheduler (start:cron still works)
-npm run start:console         # Terminal chat
-
-# Electron (starts backend, frontend and the Electron window)
-npm run electron:dev
-
-# Code quality
-npm run lint          # Check
-npm run lint:fix      # Auto-fix
-npm run format        # Format all code
-npm run lint:imports  # Check the import rules in pyproject.toml
-npm test              # Backend tests
+npm run lint                  # clippy and ESLint
+npm test                      # Rust and frontend tests
 ```
 
 ---
@@ -97,19 +67,19 @@ Shell, file, browser, cron and workflow tools need consent: the console and the 
 
 ## Console Commands
 
-| Command                                                          | Description                                          |
-| ---------------------------------------------------------------- | ---------------------------------------------------- |
-| `/new`, `/resume`, `/sessions`, `/model`, `/provider`, `/status` | Shared with the bot (`src/lib/commands/handlers.py`) |
-| `/help`                                                          | Show help                                            |
-| `/exit`, `/quit`                                                 | Exit app                                             |
-| `/clear`                                                         | Clear the in-memory history                          |
-| `/history`                                                       | Show conversation history                            |
-| `/voice`                                                         | Show the voice setting                               |
-| `/toggle-voice`                                                  | Toggle TTS on/off                                    |
-| `/tools`                                                         | List the tool definitions                            |
-| `/agent <query>`                                                 | Ask once without streaming                           |
-| `/debug`                                                         | Toggle debug mode                                    |
-| `/workflow list\|run <id>`                                       | Workflow operations                                  |
+| Command                                                          | Description                 |
+| ---------------------------------------------------------------- | --------------------------- |
+| `/new`, `/resume`, `/sessions`, `/model`, `/provider`, `/status` | Shared with the bot         |
+| `/help`                                                          | Show help                   |
+| `/exit`, `/quit`                                                 | Exit app                    |
+| `/clear`                                                         | Clear the in-memory history |
+| `/history`                                                       | Show conversation history   |
+| `/voice`                                                         | Show or change the voice    |
+| `/toggle-voice`                                                  | Toggle TTS on/off           |
+| `/tools`                                                         | List the tool definitions   |
+| `/agent <query>`                                                 | Ask once without streaming  |
+| `/debug`                                                         | Toggle debug mode           |
+| `/workflow list\|run <id>`                                       | Workflow operations         |
 
 ---
 
@@ -117,12 +87,12 @@ Shell, file, browser, cron and workflow tools need consent: the console and the 
 
 - `AGENTS.md` and `contribution-guidelines/` -- Coding guidelines
 - `docs/reference/environment-variables.md` -- All env vars
-- `docs/reference/api.md` -- AIClient + Web API reference
+- `docs/reference/api.md` -- Web API reference
 - `docs/guides/mcp.md` -- Tools, consent gates and the tool registry
 - `docs/guides/scheduler.md` -- Workflow scheduler guide
 - `docs/guides/web-app.md` -- Web app guide
 - `docs/guides/console.md` -- Console app guide
-- `docs/components/web-architecture.md` -- Frontend/backend file structure
+- `docs/components/web-architecture.md` -- Frontend structure
 - `docs/components/react-common-components.md` -- React components reference
 - `docs/development/setup.md` -- Development setup
 - `docs/development/streaming.md` -- Stream events and SSE

@@ -5,18 +5,15 @@ Interactive AI chat with voice responses.
 ## Running
 
 ```bash
-npm run start:console
-
-# Split pane with logs
-npm run start:console:split
-
-# Direct Python
-python src/main.py --mode console
+npm run start:console      # or: knik --mode console
 ```
+
+Log messages go to the same terminal, so the console shows only warnings unless `KNIK_LOG_LEVEL` is set. Set
+`KNIK_SHOW_LOGS=false` for none.
 
 ## Commands
 
-Shared with the Telegram bot (`src/lib/commands/handlers.py`):
+Shared with the Telegram bot:
 
 | Command                 | Description                                                                       |
 | ----------------------- | --------------------------------------------------------------------------------- |
@@ -28,19 +25,19 @@ Shared with the Telegram bot (`src/lib/commands/handlers.py`):
 | `/status`               | Show the current configuration                                                    |
 | `/help`                 | Show the commands                                                                 |
 
-Console only (`src/console/tools/`):
+Console only:
 
-| Command                                  | Description                                                                      |
-| ---------------------------------------- | -------------------------------------------------------------------------------- |
-| `/exit`, `/quit`                         | Quit                                                                             |
-| `/clear`                                 | Clear the in-memory conversation history                                         |
-| `/history`                               | Show the conversation history                                                    |
-| `/voice [name]`                          | Show the voice setting; changing it fails for now (TTS cannot switch voices yet) |
-| `/toggle-voice`                          | Enable/disable voice output                                                      |
-| `/tools`                                 | List the built-in tool definitions                                               |
-| `/agent <query>`                         | Ask once without streaming                                                       |
-| `/debug [on\|off\|toggle]`               | Show or change debug mode                                                        |
-| `/workflow list\|run <id> [inputs_json]` | List workflows, or run one now                                                   |
+| Command                                  | Description                              |
+| ---------------------------------------- | ---------------------------------------- |
+| `/exit`, `/quit`                         | Quit                                     |
+| `/clear`                                 | Clear the in-memory conversation history |
+| `/history`                               | Show the conversation history            |
+| `/voice [name]`                          | Show or change the voice                 |
+| `/toggle-voice`                          | Enable/disable voice output              |
+| `/tools`                                 | List the built-in tool definitions       |
+| `/agent <query>`                         | Ask once without streaming               |
+| `/debug [on\|off\|toggle]`               | Show or change debug mode                |
+| `/workflow list\|run <id> [inputs_json]` | List workflows, or run one now           |
 
 ## Usage
 
@@ -120,18 +117,9 @@ See [Environment Variables](../reference/environment-variables.md) for all optio
 
 - 7 AI providers (vertex, gemini, zhipuai, zai, zai_coding, custom, mock)
 - Agent-powered streaming responses
-- Voice output with Kokoro (the `af_heart` voice for now)
+- Voice output with Kokoro
 - 30 tools across 7 groups (utils, text, shell, file, browser, cron, workflow); the console asks before running one that needs consent
 - Conversation history with configurable context
 - Workflow management via `/workflow` command
 
-## Architecture
-
-- **app.py** - Main ConsoleApp class
-- **history.py** - ConversationHistory for context management
-- **commands/** - `/help` and the dispatcher for the shared commands
-- **tools/** - Console-only command handlers
-  - **index.py** - Command registry (`get_command_registry()`, `register_commands()`)
-  - Individual command files (`*_cmd.py`) and `consent_gate.py`
-
-See [Tools](mcp.md) for tool details and [API Reference](../reference/api.md) for AIClient documentation.
+The code is in `crates/knik-console`. See [Tools](mcp.md) for what the AI can call.

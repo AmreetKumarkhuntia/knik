@@ -3,21 +3,21 @@
 > **Multi-interface AI assistant with voice, workflows, and tooling.**
 > Dark, fast, periwinkle-on-warm-graphite.
 
-> **Update (2026-10-13):** the web app now follows the Claude Design "Knik Redesign" prototype. It uses warm graphite surfaces, a periwinkle accent (`#9FB8FF` dark, `#4A63C9` light), Figtree + DM Mono and Material Symbols **Rounded**. Panels are translucent glass with backdrop blur, primary actions carry a soft accent glow, and the shell sits on two radial accent washes. Entrances use spring easing scaled by a `--m` motion token. This supersedes the "teal, Inter, no glass, no glow, no gradients" rules in the sections below. `colors_and_type.css` and `src/apps/web/frontend/src/styles/tokens.css` hold the current values, and the older sections and preview cards stay as historical reference until they are rewritten.
+> **Update (2026-10-13):** the web app now follows the Claude Design "Knik Redesign" prototype. It uses warm graphite surfaces, a periwinkle accent (`#9FB8FF` dark, `#4A63C9` light), Figtree + DM Mono and Material Symbols **Rounded**. Panels are translucent glass with backdrop blur, primary actions carry a soft accent glow, and the shell sits on two radial accent washes. Entrances use spring easing scaled by a `--m` motion token. This supersedes the "teal, Inter, no glass, no glow, no gradients" rules in the sections below. `colors_and_type.css` and `apps/web/src/styles/tokens.css` hold the current values, and the older sections and preview cards stay as historical reference until they are rewritten.
 
 KNIK is a multi-modal AI assistant. The product surfaces a chat thread, a DAG-based workflow builder, scheduled jobs, and a Kokoro-82M TTS engine across four interfaces — GUI (Tk), Console, Web (React + FastAPI), and Electron — backed by 7 AI providers and 31 MCP tools. This design system captures the visual + interaction language of the **Web/Electron** surface (the canonical product UI) and packages it so designers can spin up KNIK-branded mocks, prototypes, slides, and production code.
 
 ## Sources used to build this system
 
-- **GitHub** — [`AmreetKumarkhuntia/knik`](https://github.com/AmreetKumarkhuntia/knik) — primary source-of-truth. Code lives under `src/apps/web/frontend/`.
-  - `src/apps/web/frontend/src/styles/tokens.css` — root CSS variables (dark + light)
-  - `src/apps/web/frontend/src/lib/constants/themes.ts` — default mode and graph/canvas overlay colours (no theme presets)
-  - `src/apps/web/frontend/src/lib/constants/variants.ts` — button / size variants
-  - `src/apps/web/frontend/src/lib/components/*` — atomic UI primitives
-  - `src/apps/web/frontend/src/lib/sections/*` — composed screens (Sidebar, ChatPanel, WorkflowHub, …)
+- **GitHub** — [`AmreetKumarkhuntia/knik`](https://github.com/AmreetKumarkhuntia/knik) — primary source-of-truth. Code lives under `apps/web/`.
+  - `apps/web/src/styles/tokens.css` — root CSS variables (dark + light)
+  - `apps/web/src/lib/constants/themes.ts` — default mode and graph/canvas overlay colours (no theme presets)
+  - `apps/web/src/lib/constants/variants.ts` — button / size variants
+  - `apps/web/src/lib/components/*` — atomic UI primitives
+  - `apps/web/src/lib/sections/*` — composed screens (Sidebar, ChatPanel, WorkflowHub, …)
 - **README** — KNIK is _“Multi-Interface AI Assistant with TTS”_, built on **Kokoro-82M**, exposing 9 voices, 10 languages, 31 MCP tools across 7 categories, DAG workflows, conversation history.
 
-Explore the repo above for deeper component code — this design system is a **distillation** of it. The palette, type scale and surface rules follow the approved compact workspace redesign in [`docs/plan/07-frontend-component-consolidation.md`](../plan/07-frontend-component-consolidation.md); `colors_and_type.css` mirrors `src/apps/web/frontend/src/styles/tokens.css`.
+Explore the repo above for deeper component code — this design system is a **distillation** of it. The palette, type scale and surface rules follow the approved compact workspace redesign in [`docs/plan/07-frontend-component-consolidation.md`](../plan/07-frontend-component-consolidation.md); `colors_and_type.css` mirrors `apps/web/src/styles/tokens.css`.
 
 ---
 
@@ -96,7 +96,7 @@ KNIK’s look is a **compact dark IDE**: solid graphite surfaces, hairline divid
 - **Dark-first, fixed palette.** Dark mode renders on `#18191B` graphite with `#202225` surfaces; light mode on `#F7F8F8` with `#FFFFFF` surfaces. There are no accent, density or radius presets — only the light/dark mode switch.
 - **One accent.** The aurora teal (`#55B8AC` dark, `#147D73` light) is the only colour that should ever feel **bright**. Deep teal (`#348F85`) and violet (`#8B5CF6`) sit beside it for graph nodes and legacy accents — they should never **outshine** the primary.
 - **Soft accent fills.** Selected and active states use `--primary-soft` (`color-mix` of the primary at 12% dark / 9% light), not solid blocks.
-- **Semantic colours are Tailwind-derived, tuned for contrast.** Dark: success `#10B981`, warning `#F59E0B`, danger `#F87171`, info `#60A5FA`. Light: `#167348`, `#895600`, `#B42F2F`, `#285EAF`. Tints (`--*-bg`) are 12%. Status text must stay at 4.5:1 on `--bg-surface` and `--bg-surface-2`, including over its tint; `src/apps/web/frontend/src/tests/styles/token-contrast.test.ts` enforces this.
+- **Semantic colours are Tailwind-derived, tuned for contrast.** Dark: success `#10B981`, warning `#F59E0B`, danger `#F87171`, info `#60A5FA`. Light: `#167348`, `#895600`, `#B42F2F`, `#285EAF`. Tints (`--*-bg`) are 12%. Status text must stay at 4.5:1 on `--bg-surface` and `--bg-surface-2`, including over its tint; `apps/web/src/tests/styles/token-contrast.test.ts` enforces this.
 
 ### Backgrounds
 
